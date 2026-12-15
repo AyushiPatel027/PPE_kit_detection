@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Display Video Frame</title>
+</head>
+<body>
+    <h1>Video Frame</h1>
+    <img id="image" src="" alt="Video Frame">
+    <script>
+        function updateImage() {
+            // Create a new XMLHttpRequest object
+            var xhr = new XMLHttpRequest();
+
+            // Define the function to run when the request is successful
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    // Set the image source to the received image data
+                    document.getElementById("image").src = URL.createObjectURL(xhr.response);
+                }
+            };
+
+            // Open a POST request to the /upload endpoint
+            xhr.open('GET', '/upload', true);
+            xhr.responseType = 'blob';
+
+            // Send the request
+            xhr.send();
+        }
+
+        // Update the image periodically (you can use other methods to trigger the update)
+        setInterval(updateImage, 1000);
+    </script>
+</body>
+</html>
+
+
+<!--<!DOCTYPE html>-->
+<!--<html>-->
+<!--<head>-->
+<!--    <meta charset="UTF-8">-->
+<!--    <meta name="viewport" content="width=device-width, initial-scale=1.0">-->
+<!--    <title>Callback Page</title>-->
+<!--    <style>-->
+<!--        /* Add your CSS styles for the alert here */-->
+<!--        .alert {-->
+<!--            display: none; /* Initially hide the alert */-->
+<!--            position: fixed;-->
+<!--            top: 20px; /* Adjust the top position as needed */-->
+<!--            right: 20px; /* Adjust the right position as needed */-->
+<!--            max-width: 300px; /* Adjust the maximum width as needed */-->
+<!--            background-color: #f2f2f2;-->
+<!--            border: 1px solid #ccc;-->
+<!--            padding: 10px;-->
+<!--            border-radius: 5px;-->
+<!--            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);-->
+<!--        }-->
+
+<!--        /* Styling for the alert message */-->
+<!--        .alert-message {-->
+<!--            font-size: 16px;-->
+<!--            margin-bottom: 10px;-->
+<!--        }-->
+
+<!--        /* Styling for the alert image */-->
+<!--        .alert-image {-->
+<!--            max-width: 100%; /* Ensure the image fits within the container */-->
+<!--            height: auto; /* Maintain the image's aspect ratio */-->
+<!--        }-->
+
+<!--        /* Styling for the close button */-->
+<!--        .close-button {-->
+<!--            cursor: pointer;-->
+<!--            color: #888;-->
+<!--            font-weight: bold;-->
+<!--            position: absolute;-->
+<!--            top: 5px;-->
+<!--            right: 5px;-->
+<!--        }-->
+<!--    </style>-->
+<!--</head>-->
+<!--<body>-->
+<!--    &lt;!&ndash; Display the image and message within a container with a class "alert" &ndash;&gt;-->
+<!--    <div class="alert" id="alert-container">-->
+<!--        <span class="close-button" id="close-button" onclick="closeAlert()">&times;</span>-->
+<!--        <p class="alert-message" id="alert-message">{{ alert_message }}</p>-->
+<!--        <img class="alert-image" id="alert-image" src="{{ url_for('serve_snapshot', filename=snapshot_filename) }}" alt="Alert Image">-->
+<!--    </div>-->
+
+
+<!--    <script>-->
+<!--        // Check if the worker was detected without PPE kit (you can use a flag set by Flask)-->
+<!--        var workerDetected = "{{ worker_detected|tojson|safe }}";-->
+<!--        if (workerDetected) {-->
+<!--            // Show the alert-->
+<!--            var alertContainer = document.getElementById('alert-container');-->
+<!--            alertContainer.style.display = 'block';-->
+
+<!--            // Set a timer to hide the alert after 5 seconds (5000 milliseconds)-->
+<!--            setTimeout(function() {-->
+<!--                alertContainer.style.display = 'none';-->
+<!--            }, 5000); // 5000 milliseconds = 5 seconds-->
+<!--        }-->
+
+<!--        // Function to close the alert when the close button is clicked-->
+<!--        function closeAlert() {-->
+<!--            var alertContainer = document.getElementById('alert-container');-->
+<!--            alertContainer.style.display = 'none';-->
+<!--        }-->
+<!--    </script>-->
+<!--</body>-->
+<!--</html>-->

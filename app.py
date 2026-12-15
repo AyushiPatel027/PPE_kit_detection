@@ -1,0 +1,294 @@
+import os.path
+
+import requests
+from flask import Flask, request, jsonify, render_template, g
+import time
+import sys
+import calendar
+import datetime
+from detector import *
+from flask_cors import CORS
+import sqlite3
+
+app = Flask(__name__)
+cors = CORS(app)
+# Configuration for your SQLite database
+DATABASE = 'PPEKitSQL.db'
+if os.path.exists("PPEKitSQL.db"):
+    os.remove("PPEKitSQL.db")
+app.config['DATABASE'] = DATABASE
+
+COLORS = [(255, 255, 0), (0, 255, 0), (0, 255, 255)]
+
+# Run the detection on every Nth frame only, to keep the CPU load low
+FRAME_SKIP = 3
+
+# Loaded models are kept here, so they are not loaded again for every upload
+detectors = {}
+
+
+def get_detector(model_name, is_cuda):
+    if (model_name, is_cuda) not in detectors:
+        detectors[(model_name, is_cuda)] = YoloDetector(model_name, YOLO_V5, is_cuda)
+    return detectors[(model_name, is_cuda)]
+
+
+def get_db():
+    if 'db' not in g:
+        g.db = sqlite3.connect('PPEKitSQL.db')
+        g.db.row_factory = sqlite3.Row
+        g.db.execute('''
+                    CREATE TABLE IF NOT EXISTS frame 
+                    (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        frames INTEGER NOT NULL,
+                        img_path TEXT NOT NULL,
+                        output TEXT NOT NULL
+                    )
+                    ''')
+    return g.db
+
+
+def is_wearing_items(person_boxes, item_boxes):
+    left_p, top_p, width_p, height_p = person_boxes
+    left_i, top_i, width_i, height_i = item_boxes
+    # Check if the item's bounding box is entirely within the person's bounding box
+    if (
+            left_p <= left_i <= left_p + width_p and top_p <= top_i <= top_p + height_p and left_i + width_i <= left_p + width_p and top_i + height_i <= top_p + height_p):
+        return True
+    else:
+        return False
+
+
+@app.route('/')
+def upload_page():
+    return render_template('upload.html')
+
+
+@app.route('/<name>')
+def video_page(name):
+    print('callback name:- ', name)
+    return render_template('video.html')
+
+
+# If they want to give full url then use this instead of above
+# @app.route('/callback', methods=['POST', 'GET'])
+# def callback():
+#     return render_template('video.html')
+
+
+@app.route('/alert_data')
+def alert_page():
+    db = get_db()
+    cursor = db.cursor()
+    resk = cursor.execute('SELECT frames, img_path, output FROM frame')
+    rows = resk.fetchall()
+    # Convert the data to a list of dictionaries
+    data = [{'frames': row['frames'], 'img_path': row['img_path'], 'output': row['output']} for row in rows]
+    return jsonify(data)
+
+
+# Main function
+@app.route('/ppe_detection', methods=['POST'])
+def ppe_detection():
+    video_file = request.files['video']
+    # Access the callback URL from the form submission
+    callback_url = request.form['callback_url']
+    is_cuda = request.form.get('cuda') == 'cuda'
+    video_path = os.path.join('video_save', 'uploaded_video.mp4')
+    video_file.save(video_path)
+
+    # Check if the video file and callback URL are provided
+    if not video_file:
+        return jsonify({'error': 'No video file provided'}), 400
+
+    if not callback_url:
+        return jsonify({'error': 'No callback URL provided'}), 400
+
+    print(f'Callback URL: {callback_url}')
+
+    # old code for getting form data as a json
+    # # if __name__== "__main__":
+    # parameters = request.get_json()
+    # print(parameters.get("isCuda"))
+    # is_cuda = len(parameters) > 1 and parameters.get("isCuda") == "cuda"
+
+    capture = cv2.VideoCapture(video_path)
+
+    HGGS_detector = get_detector("HGGS", is_cuda)
+    Vest_detector = get_detector("Vest", is_cuda)
+
+    # capture = cv2.VideoCapture(parameters[0])
+    # capture = cv2.VideoCapture("input_files/" + parameters.get("input_source"))
+    if not capture.isOpened():
+        print("Cannot open video file")
+        sys.exit()
+
+    ok, frame = capture.read()
+    if not ok:
+        print("Cannot read video file")
+        sys.exit()
+
+    height, width, layers = frame.shape
+    size = (width, height)
+    date = datetime.datetime.utcnow()
+    utc_time = calendar.timegm(date.utctimetuple())
+    output_file_name = "output_" + str(utc_time) + ".mp4"
+    output = cv2.VideoWriter(output_file_name, cv2.VideoWriter_fourcc(*'MP4V'), 20 / FRAME_SKIP, size)
+    # Initialize calculating FPS
+    frame_count = 0
+    frame_cnt = 0
+    # fps = -1
+    cnt = 0
+    sec = 0
+    final_json = []
+    alert_image = 'static' + os.sep + 'images'
+    # os.makedirs(alert_image, exist_ok=True)
+
+    while True:
+        # Read a new frame
+        ok, frame = capture.read()
+        if not ok:
+            break
+
+        if frame is None:
+            break
+
+        frame_cnt += 1
+        if frame_cnt % FRAME_SKIP != 0:
+            continue
+
+        class_ids, class_names, confidences, boxes = HGGS_detector.apply(frame)
+        vest_ids, vest_names, vest_confidences, vest_boxes = Vest_detector.apply(frame)
+
+        frame_count += 1
+        other_class = {"vest": [], "shoes": [], "helmet": [], "gloves": [], "glasses": []}
+        person_class = []
+        frame_data = []
+        # print("Frame count: ", frame_cnt)
+        for (class_id, class_name, confidence, box) in zip(vest_ids, vest_names, vest_confidences, vest_boxes):
+            color = COLORS[int(class_id) % len(COLORS)]
+            if class_name == "vest" and confidence > 0.6:
+                other_class['vest'].append(box)
+                label = "%s" % "Vest"
+                cv2.rectangle(frame, box, color, 2)
+                cv2.rectangle(frame, (box[0], box[1] - 20), (box[0] + box[2], box[1]), color, -1)
+                cv2.putText(frame, label, (box[0], box[1] - 10), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0))
+
+        for (class_id, class_name, confidence, box) in zip(class_ids, class_names, confidences, boxes):
+            color = COLORS[int(class_id) % len(COLORS)]
+            if class_name == "Person":
+                label = "%s" % "Worker"
+                person_class.append(box)
+            if class_name == "Sneakers" or class_name == "Other Shoes" or class_name == "Leather Shoes" or class_name == "Boots":
+                label = "%s" % "Shoes"
+                other_class['shoes'].append(box)
+            if class_name == "Hat" or class_name == "Helmet":
+                label = "%s" % "Helmet"
+                other_class['helmet'].append(box)
+            if class_name == "Glasses":
+                label = "%s" % "Goggles"
+                other_class['glasses'].append(box)
+            if class_name == "Gloves":
+                label = "%s" % "Gloves"
+                other_class['gloves'].append(box)
+
+            if class_name == "Person" or class_name == "Sneakers" or class_name == "Other Shoes" or class_name == "Leather Shoes" or class_name == "Boots" or class_name == "Hat" or class_name == "Helmet" or class_name == "Glasses" or class_name == "Gloves":
+                cv2.rectangle(frame, box, color, 2)
+                cv2.rectangle(frame, (box[0], box[1] - 20), (box[0] + box[2], box[1]), color, -1)
+                cv2.putText(frame, label, (box[0], box[1] - 10), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0))
+
+        result = {}
+        person_data = []
+        # person_data = ""
+        for p_index, person in enumerate(person_class, 1):
+            class_set = set()
+            person[0] = person[0] - 5
+            person[1] = person[1] - 5
+            person[2] = person[2] + 10
+            person[3] = person[3] + 10
+            # cv2.rectangle(frame, (person[0] - 10, person[1] - 10), ((person[0] + person[2]), (person[1] + person[3])),
+            #               (0, 0, 0), 2)
+            for key, value in other_class.items():
+                for v in value:
+                    if is_wearing_items(person, v):
+                        class_set.add(key)
+            if len(class_set) > 0:
+                if p_index in result.keys():
+                    result[p_index].append(class_set)
+                else:
+                    result[p_index] = class_set
+
+            detected = list(class_set)
+            not_detected = [i for i in other_class.keys() if i not in class_set]
+
+            person_data.append({"person_id": p_index,
+                                "Detected": detected,
+                                "Not Detected": not_detected
+                                })
+            # person_data += f"person {p_index} is not wearing {','.join(not_detected)},"
+        person_key = person_data
+        # frame_data.append(f"In frame {frame_cnt} {person_data}")
+        frame_data.append(
+            {
+                "no": frame_cnt,
+                "person": person_key
+            }
+        )
+        final_json.append(frame_data)
+
+        if frame_count % 5 == 0:
+            cnt += 1
+            alert_image_path = alert_image + os.sep + str(cnt) + '.jpg'
+            cv2.imwrite(alert_image_path, frame)
+            # print(frame_cnt)
+            detected_items = [k for k, v in other_class.items() if len(v) > 0]
+            # alert if any worker is missing at least one item
+            not_Detected = [p["Not Detected"] for p in person_data if p["Not Detected"]]
+            if not_Detected:
+                try:
+                    print('callback_url', callback_url)
+                    data_to_insert = [
+                        (frame_cnt),
+                    ]
+                    db = get_db()
+
+                    cursor = db.cursor()
+                    for row in data_to_insert:
+                        path_with_forwardslashes = alert_image_path.replace("\\", "/")
+                        cursor.execute("INSERT INTO frame (frames, img_path, output) VALUES (?, ?, ?)",
+                                       (row, path_with_forwardslashes, str(frame_data)))
+                    db.commit()
+
+                except requests.exceptions.RequestException as e:
+                    return f"Error sending callback: {str(e)}"
+            print(detected_items)
+            print(not_Detected)
+
+        if frame_count >= 30:
+            sec += 1
+            print("Second: ", sec)
+            # end = time.time_ns()
+            # fps = 1000000000 * frame_count / (end - start)
+            frame_count = 0
+            # start = time.time_ns()
+
+        output.write(frame)
+    print(final_json)
+    capture.release()
+    output.release()
+    cv2.destroyAllWindows()
+
+    return_value = {
+        "output_file_name": output_file_name,
+        "output_json": final_json
+    }
+
+    return return_value
+
+
+if __name__ == "__main__":
+    start = time.time()
+    app.run()
+    end = time.time()
+    print(end - start)

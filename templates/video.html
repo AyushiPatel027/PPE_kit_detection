@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Page with Data</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Font+Name">
+    <style>
+  body {
+    background: linear-gradient(to bottom, #ffcccb, #96c8f1);
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    text-align: center;
+  }
+
+  h1 {
+    font-size: 36px;
+    color: #333;
+    text-transform: uppercase;
+    margin-top: 20px;
+  }
+
+  #data-container {
+    margin: 20px auto;
+    width: 100%;
+    height: 100%
+  }
+
+  .two-column-container {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center; /* Center vertically */
+    text-align: left; /* Align text to the left */
+    padding: 20px;
+  }
+
+  .column1 img {
+    box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.3);
+    border-radius: 10px;
+    transition: transform 0.3s;
+    display: block; /* Display as block element */
+    margin: 0 auto; /* Center horizontally */
+    max-width: 100%; /* Resize the image width (adjust as needed) */
+    max-height: 100vh; /* Resize the image height (adjust as needed) */
+  }
+
+  .column2 {
+    box-shadow: 5px 5px 10px rgba(255, 0, 0, 0.5);
+    border-radius: 10px;
+    transition: transform 0.3s;
+    text-align: center; /* Center the text horizontally */
+    padding: 20px;
+    margin-left: 35px;
+  }
+
+  .column2 p {
+    font-size: 18px;
+    color: #333;
+  }
+
+  .column1 img:hover,
+  .column2:hover {
+    transform: scale(1.1);
+  }
+</style>
+
+  </head>
+  <body>
+    <h1>Alert</h1>
+
+    <div id="data-container">Data will be loaded here.</div>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        // Function to make a GET request
+        const fetchData = async () => {
+          try {
+            const response = await fetch('http://127.0.0.1:5000/alert_data', {
+              method: 'GET',
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              displayData(data);
+            } else {
+              throw new Error('Request failed');
+            }
+          } catch (error) {
+            console.error('Error:', error);
+          }
+        };
+
+        // FOR LAST ELEMENT ONLY
+        const displayData = (data) => {
+  const dataContainer = document.getElementById('data-container');
+
+  // Clear the container before adding the last element
+  dataContainer.innerHTML = '';
+
+  // Check if the data array is not empty
+  if (data.length > 0) {
+    const lastItem = data[data.length - 1]; // Get the last item in the array
+
+    // Create a container div for the two columns
+    const container = document.createElement('div');
+    container.className = 'two-column-container'; // Add a CSS class for styling
+
+    // Column 1: Display the image
+    if (lastItem.img_path) {
+      // Create an image element and set its source
+      const img = document.createElement('img');
+      img.src = lastItem.img_path;
+
+      // Set CSS properties to resize the image
+      img.style.display = 'block'; // Make the image a block element
+      img.style.margin = '0 auto';
+      img.style.maxWidth = '100%'; // Resize the image width to fit the container
+      img.style.maxHeight = '100vh'; // Resize the image height to fit the viewport height
+
+      // Create a div for the first column
+      const column1 = document.createElement('div');
+      column1.className = 'column1'; // Add a CSS class for styling
+      column1.appendChild(img);
+
+      // Append column 1 to the container
+      container.appendChild(column1);
+      const breaklines = document.createElement('br');
+      container.appendChild(breaklines);
+    }
+
+    // Column 2: Display the text
+    // Create a paragraph element for text data (you can modify this part based on your data structure)
+    const p = document.createElement('p');
+    p.textContent = lastItem.output;
+
+    // Create a div for the second column
+    const column2 = document.createElement('div');
+    column2.className = 'column2'; // Add a CSS class for styling
+    column2.appendChild(p);
+
+    // Append column 2 to the container
+    container.appendChild(column2);
+
+    // Set CSS to create a two-column layout (flexbox)
+    container.style.display = 'flex';
+    // Add styles to control the alignment and spacing of the columns
+    container.style.justifyContent = 'flex-start';
+    container.style.alignItems = 'left';
+
+    // Append the container to the data container
+    dataContainer.appendChild(container);
+  }
+};
+
+
+
+        // FOR EVERY ELEMENT
+        // Function to display the received data
+        // const displayData = (data) => {
+        //   const dataContainer = document.getElementById('data-container');
+
+        //   // Clear the container before adding new elements
+        //   dataContainer.innerHTML = '';
+
+        //   // Loop through the array
+        //   data.forEach((item) => {
+        //     console.log('item', item);
+        //     // Create a div for each item
+        //     const div = document.createElement('div');
+
+        //     // Check if the item has an image property
+        //     if (item.img_path) {
+        //       // Create an image element and set its source
+        //       const img = document.createElement('img');
+        //       img.src = item.img_path;
+        //       // Append the image to the div
+        //       div.appendChild(img);
+        //     }
+
+        //     // Create a paragraph element for text data (you can modify this part based on your data structure)
+        //     const p = document.createElement('p');
+        //     p.textContent = 'item.text';
+
+        //     // Append the paragraph to the div
+        //     div.appendChild(p);
+
+        //     // Append the div to the data container
+        //     dataContainer.appendChild(div);
+        //   });
+        // };
+
+        // Call the fetchData function on page load
+        fetchData();
+
+        // Fetch data every 5 seconds
+        setInterval(fetchData, 5000); // 5000 milliseconds = 5 seconds
+      });
+    </script>
+  </body>
+</html>
