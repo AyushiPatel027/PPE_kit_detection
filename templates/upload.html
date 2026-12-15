@@ -88,8 +88,8 @@
 
         <!-- Radio buttons for CUDA selection -->
         <label for="Not cuda">Use CUDA:</label>
-        <input type="radio" name="cuda" value="cuda" checked />Yes
-        <input type="radio" name="cuda" value="Not cuda" />No
+        <input type="radio" name="cuda" value="cuda" />Yes
+        <input type="radio" name="cuda" value="Not cuda" checked />No
 
         <input type="button" id="submit-button" value="Upload and Process" />
       </form>
@@ -113,11 +113,14 @@
           var videoFile = document.querySelector('input[name="video"]')
             .files[0];
           var callbackUrl = document.getElementById('callback-url').value;
+          var useCuda = document.querySelector('input[name="cuda"]:checked').value;
           console.log('videoFile', videoFile);
           console.log('callbackUrl', callbackUrl);
-          // Append the video file and callback URL to the FormData object
+          console.log('useCuda', useCuda);
+          // Append the video file, callback URL and CUDA choice to the FormData object
           formData.append('video', videoFile);
           formData.append('callback_url', callbackUrl);
+          formData.append('cuda', useCuda);
 
           // Convert the FormData to JSON (if needed)
           // Note: FormData can be used directly for file uploads, but if you need JSON, you can convert it to JSON here.

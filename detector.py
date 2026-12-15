@@ -46,10 +46,12 @@ class YoloDetector:
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = _NUM_THREADS
 
-        if is_cuda:
+        if is_cuda and "CUDAExecutionProvider" in onnxruntime.get_available_providers():
             print("Attempty to use CUDA")
             providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
         else:
+            if is_cuda:
+                print("CUDA is not available (install onnxruntime-gpu), using CPU")
             print("Running on CPU")
             providers = ["CPUExecutionProvider"]
 

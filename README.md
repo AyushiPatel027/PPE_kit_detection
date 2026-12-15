@@ -75,7 +75,7 @@ These are plain constants in the code:
 - `_NUM_THREADS` in `detector.py` (default 2): CPU threads used by each model. Raise it if your machine has the cooling for it.
 - `_CONFIDENCE_THRESHOLD`, `_SCORE_THRESHOLD`, `_NMS_THRESHOLD` in `detector.py`: detection thresholds.
 
-CUDA: `YoloDetector` accepts `is_cuda`, which needs `onnxruntime-gpu` instead of `onnxruntime`. The "Use CUDA" radio button on the upload page is not sent to the server at the moment, so the web app always runs on the CPU.
+CUDA: the "Use CUDA" option on the upload page is off by default. To use it you need an NVIDIA GPU and `onnxruntime-gpu` installed instead of `onnxruntime`. If CUDA is selected but not available, the app prints a message and runs on the CPU. The models are loaded once per CUDA choice and kept in memory, so the first upload is slower than the later ones.
 
 ## Project structure
 
